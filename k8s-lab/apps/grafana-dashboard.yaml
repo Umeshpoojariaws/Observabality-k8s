@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-grafana-dashboard
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+data:
+  lab-dashboard.json: |-
+    {
+      "title": "Observability Lab Dashboard",
+      "tags": ["lab"],
+      "timezone": "browser",
+      "refresh": "5s",
+      "panels": [
+        {
+          "title": "Total HTTP Request Rate (Frontend)",
+          "type": "timeseries",
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+          "datasource": null,
+          "targets": [
+            {
+              "expr": "sum(rate(http_requests_total{pod=~\"frontend.*\"}[1m]))",
+              "legendFormat": "Requests per Second"
+            }
+          ]
+        },
+        {
+          "title": "Active Replicas",
+          "type": "timeseries",
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 0},
+          "datasource": null,
+          "targets": [
+            {
+              "expr": "sum(kube_deployment_status_replicas_available{deployment=~\"frontend|worker\"}) by (deployment)",
+              "legendFormat": "{{deployment}}"
+            }
+          ]
+        }
+      ]
+    }

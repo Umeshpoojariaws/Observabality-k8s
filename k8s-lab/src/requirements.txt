@@ -1,0 +1,7 @@
+fastapi[standard]
+pika
+prometheus_client
+opentelemetry-distro
+opentelemetry-exporter-otlp
+psycopg2-binary
+requests

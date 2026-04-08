@@ -1,0 +1,53 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: rabbitmq-trigger-auth
+  namespace: default
+spec:
+  secretTargetRef:
+  - parameter: host
+    name: rabbitmq-secret
+    key: host
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rabbitmq-secret
+  namespace: default
+type: Opaque
+stringData:
+  host: amqp://test:test1234@rabbitmq.default.svc.cluster.local:5672/
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker-scaledobject
+  namespace: default
+spec:
+  scaleTargetRef:
+    name: worker
+  pollingInterval: 5
+  cooldownPeriod: 30
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+  - type: rabbitmq
+    metadata:
+      queueName: llm_tasks
+      queueLength: "1"
+    authenticationRef:
+      name: rabbitmq-trigger-auth
+  - type: prometheus
+    metadata:
+      serverAddress: http://192.168.194.210:9090
+      metricName: container_cpu_usage
+      # Scale if CPU usage > 0.05 cores (50m) across the worker group
+      query: sum(rate(container_cpu_usage_seconds_total{container="app",pod=~"worker.*"}[1m]))
+      threshold: "0.05" 
+  - type: prometheus
+    metadata:
+      serverAddress: http://192.168.194.210:9090
+      metricName: container_memory_usage
+      # Scale if Memory usage > 150MB across the worker group
+      query: sum(container_memory_working_set_bytes{container="app",pod=~"worker.*"})
+      threshold: "150000000"

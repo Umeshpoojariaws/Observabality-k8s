@@ -1,0 +1,21 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: frontend-prometheus-scaledobject
+  namespace: default
+spec:
+  scaleTargetRef:
+    name: frontend
+  pollingInterval: 10
+  cooldownPeriod: 30
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+  - type: prometheus
+    metadata:
+      # Direct IP for robustness
+      serverAddress: http://192.168.194.210:9090
+      metricName: http_requests_total
+      # Fixed the accidental escaping and using verified app=frontend label
+      query: sum(rate(http_requests_total{app="frontend"}[1m]))
+      threshold: "1.5"

@@ -1,0 +1,97 @@
+# ============================================================
+# Zero Trust Network Policy for Kubernetes Observability Lab
+# Strategy: Default-deny all, then selectively allow
+# ============================================================
+
+# --- FRONTEND ---
+# Default: deny ALL egress from frontend (only backend:8000 allowed)
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: "frontend-deny-all-egress"
+  namespace: default
+spec:
+  description: "Default deny all egress from frontend"
+  endpointSelector:
+    matchLabels:
+      app: frontend
+  egressDeny:
+  - toEndpoints:
+    - matchLabels: {}
+---
+# Allow frontend -> backend:8000 only
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: "frontend-allow-backend"
+  namespace: default
+spec:
+  description: "Allow frontend to reach backend on port 8000"
+  endpointSelector:
+    matchLabels:
+      app: frontend
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        app: backend
+    toPorts:
+    - ports:
+      - port: "8000"
+        protocol: TCP
+  # Allow DNS so service names resolve
+  - toEndpoints:
+    - matchLabels:
+        "k8s:io.kubernetes.pod.namespace": kube-system
+    toPorts:
+    - ports:
+      - port: "53"
+        protocol: UDP
+---
+# --- BACKEND ---
+# Allow backend ingress from frontend only
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: "backend-ingress"
+  namespace: default
+spec:
+  description: "Allow backend to receive traffic from frontend only"
+  endpointSelector:
+    matchLabels:
+      app: backend
+  ingress:
+  - fromEndpoints:
+    - matchLabels:
+        app: frontend
+    toPorts:
+    - ports:
+      - port: "8000"
+        protocol: TCP
+---
+# Allow backend egress to rabbitmq and ollama only
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: "backend-egress"
+  namespace: default
+spec:
+  description: "Allow backend to reach rabbitmq and ollama only"
+  endpointSelector:
+    matchLabels:
+      app: backend
+  egressDeny:
+  - toEndpoints:
+    - matchLabels: {}
+  egress:
+  - toEndpoints:
+    - matchLabels:
+        app: rabbitmq
+    - matchLabels:
+        app: ollama
+  - toEndpoints:
+    - matchLabels:
+        "k8s:io.kubernetes.pod.namespace": kube-system
+    toPorts:
+    - ports:
+      - port: "53"
+        protocol: UDP
